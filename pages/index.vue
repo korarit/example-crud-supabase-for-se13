@@ -45,7 +45,7 @@
           <h2 class="card-title">{{ value.name }}</h2>
           <div class="flex items-center justify-between">
             <p class="text-lg font-medium text-emerald-600">{{ value.price }} ฿</p>
-            <button class="btn btn-primary">Add Cart</button>
+            <button class="btn btn-primary" @click="addCart(value.id)">Add Cart</button>
           </div>
           <div class="card-actions justify-end">
           </div>
@@ -54,6 +54,13 @@
 
     </div>
 
+    <div class="flex flex-col mt-6">
+      <div>
+        <div v-for="value in cart_item" :key="value.id" class="badge badge-primary">{{ value.name }}</div>
+      </div>
+      <button class="btn btn-primary mt-6" @click="Checkout()">Checkout ({{ cart_item.length }})</button>
+    </div>
+    
     <dialog ref="InsertModalRef" class="modal">
       <insert-modal :close="openInsert" v-on:close="openInsert = false; InsertModalRef.close()" />
     </dialog>
@@ -71,6 +78,7 @@
 import { createClient } from '@supabase/supabase-js'
 
 const config = useRuntimeConfig()
+
 const supabase = createClient(config.public.supabaseUrl, config.public.supabaseAnonKey)
 
 //filtter select value
@@ -148,4 +156,65 @@ const UpdateModalRef = ref(null)
 const DeleteModalRef = ref(null)
 
 const selectedProductId = ref(null)
+
+
+
+
+
+/////////////////////// Product Add to sell_order //////////////////////////////
+
+const cart_item = ref([])
+function addCart(id){
+  const product = list_product.value.find(item => item.id === id);
+  if (product) {
+    cart_item.value.push(product);
+    console.log('Product added to cart:', product);
+    console.log('Current cart items:', cart_item.value);
+  } else {
+    console.error('Product not found with id:', id);
+  }
+}
+
+async function Checkout() {
+  if (cart_item.value.length === 0) {
+    console.warn('Cart is empty');
+    alert('Please add items to the cart before checking out.');
+    return;
+  }
+
+  // Proceed with checkout logic
+  console.log('Proceeding to checkout with items:', cart_item.value);
+  const {data, error} = await supabase.from('sell_order').insert({
+    employee: 'test', // Replace with actual employee ID
+    created_at: new Date()
+  }).select();
+
+  if (error) {
+    console.error('Error inserting sell order:', error);
+    return;
+  }
+
+  console.log('Sell order inserted successfully:', data);
+
+  //sell_order_item
+  const sellOrderItems = cart_item.value.map(item => ({
+    sell_order: data[0].id,
+    product_id: parseInt(item.id),
+    quantity: 10,
+    total_amount: item.price * 10,
+    created_at: new Date()
+  }));
+
+  console.log('prepare sell insert : ', sellOrderItems)
+
+  const {data: itemData, error: itemError} = await supabase.from('sell_order_item').insert(sellOrderItems);
+
+  if (itemError) {
+    console.error('Error inserting sell order items:', itemError);
+    return;
+  }
+
+  console.log('Sell order items inserted successfully:', itemData);
+}
+
 </script>
